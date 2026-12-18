@@ -4,14 +4,17 @@ RSpec.describe NotificationsController do
   fab!(:admin)
   fab!(:user) { Fabricate(:user, last_seen_at: 1.minute.ago) }
 
-  before { SiteSetting.compara_notifications_enabled = true }
+  before { SiteSetting.comparajogos_enabled = true }
 
   def create_notification(type, data = {})
     post "/notifications.json",
          params: {
            notification_type: Notification.types[type],
            user_id: user.id,
-           data: { title: "Pedido enviado", link: "https://www.comparajogos.com.br/my-orders/1" }.merge(data).to_json,
+           data: {
+             title: "Pedido enviado",
+             link: "https://www.comparajogos.com.br/my-orders/1",
+           }.merge(data).to_json,
          }
   end
 
@@ -36,7 +39,9 @@ RSpec.describe NotificationsController do
     messages = nil
     expect {
       messages =
-        MessageBus.track_publish("/notification/#{user.id}") { create_notification(:compara_activity) }
+        MessageBus.track_publish("/notification/#{user.id}") do
+          create_notification(:compara_activity)
+        end
     }.not_to change { ActionMailer::Base.deliveries.size }
 
     expect(response.status).to eq(200)

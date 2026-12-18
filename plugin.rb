@@ -1,24 +1,25 @@
 # frozen_string_literal: true
 
-# name: discourse-compara-notifications
-# about: Registers the notification types that Compara Jogos creates through the core notifications API
-# version: 0.1
+# name: discourse-comparajogos
+# about: Registers the notification types that Compara Jogos creates through the notifications API.
+# version: 0.0.1
 # authors: Compara Jogos
-# url: https://www.comparajogos.com.br
+# url: https://github.com/comparajogos/discourse-comparajogos
 
-enabled_site_setting :compara_notifications_enabled
+enabled_site_setting :comparajogos_enabled
 
-module ::ComparaNotifications
-  TYPES = { compara_alert: 1100, compara_activity: 1101 }.freeze
+module ::Comparajogos
+  PLUGIN_NAME = "discourse-comparajogos"
+
+  # Stored in the database: never change these numbers.
+  NOTIFICATION_TYPES = { compara_alert: 1100, compara_activity: 1101 }.freeze
 end
 
 after_initialize do
-  reloadable_patch do
-    ComparaNotifications::TYPES.each { |name, id| Notification.types[name] ||= id }
-  end
+  reloadable_patch { Notification.types.merge!(Comparajogos::NOTIFICATION_TYPES) }
 
-  # An unread notification is replaced by a newer one carrying the same key.
-  ComparaNotifications::TYPES.each_value do |type|
+  # A new notification replaces the unread one that has the same key.
+  Comparajogos::NOTIFICATION_TYPES.each_value do |type|
     register_notification_consolidation_plan(
       Notifications::DeletePreviousNotifications.new(
         type: type,
