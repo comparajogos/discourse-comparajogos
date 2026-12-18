@@ -1,0 +1,3 @@
+plugins:
+  compara_notifications_enabled:
+    default: true
