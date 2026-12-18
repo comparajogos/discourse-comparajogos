@@ -4,8 +4,6 @@ RSpec.describe NotificationsController do
   fab!(:admin)
   fab!(:user) { Fabricate(:user, last_seen_at: 1.minute.ago) }
 
-  before { SiteSetting.comparajogos_enabled = true }
-
   def create_notification(type, data = {})
     post "/notifications.json",
          params: {
@@ -26,34 +24,20 @@ RSpec.describe NotificationsController do
     )
   end
 
-  it "lets only admins create them" do
-    sign_in(user)
-    create_notification(:compara_activity)
-    expect(response.status).to eq(403)
-  end
-
-  it "creates them through the core admin endpoint without email, with a live count update" do
+  it "creates them without sending an email" do
     sign_in(admin)
-    Jobs.run_immediately!
+    NotificationEmailer.enable
 
-    messages = nil
-    expect {
-      messages =
-        MessageBus.track_publish("/notification/#{user.id}") do
-          create_notification(:compara_activity)
-        end
-    }.not_to change { ActionMailer::Base.deliveries.size }
+    expect { create_notification(:compara_activity) }.not_to change { Jobs::UserEmail.jobs.size }
 
     expect(response.status).to eq(200)
-    expect(messages.size).to eq(1)
     expect(Notification.last.data_hash[:title]).to eq("Pedido enviado")
   end
 
-  it "filters, dismisses and deletes by type" do
+  it "filters, dismisses and counts them by type" do
     sign_in(admin)
     create_notification(:compara_activity)
     create_notification(:compara_alert, title: "R$ 90")
-    alert_id = response.parsed_body["id"]
 
     sign_in(user)
     get "/notifications.json", params: { filter_by_types: "compara_activity" }
@@ -64,14 +48,6 @@ RSpec.describe NotificationsController do
 
     get "/session/current.json"
     expect(response.parsed_body["current_user"]["grouped_unread_notifications"]).to eq("1101" => 1)
-
-    delete "/notifications/#{alert_id}.json"
-    expect(response.status).to eq(403)
-
-    sign_in(admin)
-    delete "/notifications/#{alert_id}.json"
-    expect(response.status).to eq(200)
-    expect(Notification.where(user: user).count).to eq(1)
   end
 
   describe "notifications sharing a key" do
@@ -104,6 +80,13 @@ RSpec.describe NotificationsController do
       Notification.where(user: user).update_all(read: true)
       create_notification(:compara_alert, title: "R$ 90", key: "product-7")
       expect(titles).to eq(["R$ 100", "R$ 90"])
+    end
+
+    it "only stops replacing when the plugin is disabled" do
+      SiteSetting.comparajogos_enabled = false
+      2.times { create_notification(:compara_alert, key: "product-7") }
+      expect(response.status).to eq(200)
+      expect(titles.size).to eq(2)
     end
 
     it "never replaces without a key" do

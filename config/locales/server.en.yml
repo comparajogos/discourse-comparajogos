@@ -1,3 +1,3 @@
 en:
   site_settings:
-    comparajogos_enabled: "Enable the Compara Jogos plugin"
+    comparajogos_enabled: "Replace an unread Compara Jogos notification when a newer one has the same key"
