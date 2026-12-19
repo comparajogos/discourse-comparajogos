@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe "Compara push notifications" do
+RSpec.describe Comparajogos do
   fab!(:user) { Fabricate(:user, last_seen_at: 40.days.ago) }
 
   before do
