@@ -33,6 +33,9 @@ RSpec.describe "Compara push notifications" do
       "title" => "Nova venda!",
       "body" => "Pedido #7: Azul",
       "tag" => "compara-abc",
+      "action_data" => {
+        "icon" => SiteIconManager.apple_touch_icon_url,
+      },
     )
     expect(sent["base_url"] + sent["url"]).to end_with("/f/../my-sales/7")
   end

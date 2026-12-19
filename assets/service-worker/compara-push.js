@@ -8,3 +8,11 @@ self.focusOrOpenWindow = function (event) {
     ? self.clients.openWindow(baseUrl + url)
     : openForumWindow(event);
 };
+
+const buildForumOptions = self.buildNotificationOptions;
+
+self.buildNotificationOptions = function (payload) {
+  const options = buildForumOptions(payload);
+  options.icon = payload.action_data?.icon || options.icon;
+  return options;
+};

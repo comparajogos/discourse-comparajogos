@@ -7,7 +7,7 @@
 # url: https://github.com/comparajogos/discourse-comparajogos
 
 enabled_site_setting :comparajogos_enabled
-register_service_worker "service-worker/compara-links.js"
+register_service_worker "service-worker/compara-push.js"
 
 module ::Comparajogos
   PLUGIN_NAME = "discourse-comparajogos"
@@ -45,6 +45,10 @@ after_initialize do
         # Compara pages live outside the forum's subfolder.
         post_url: "/..#{data[:link]}",
         tag: "compara-#{data[:key] || notification.id}",
+        # Core only has push icons for its own types.
+        action_data: {
+          icon: SiteIconManager.apple_touch_icon_url,
+        },
       },
     )
   end
