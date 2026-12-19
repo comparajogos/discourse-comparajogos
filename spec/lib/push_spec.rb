@@ -9,7 +9,7 @@ RSpec.describe "Compara push notifications" do
     Jobs.run_immediately!
   end
 
-  def notify(type, user: self.user)
+  def notify(type, **data)
     Notification.create!(
       user: user,
       notification_type: Notification.types[type],
@@ -18,6 +18,7 @@ RSpec.describe "Compara push notifications" do
         message: "Pedido #7: Azul",
         link: "/my-sales/7",
         key: "abc",
+        **data,
       }.to_json,
     )
   end
@@ -40,10 +41,16 @@ RSpec.describe "Compara push notifications" do
     expect(sent["base_url"] + sent["url"]).to end_with("/f/../my-sales/7")
   end
 
-  it "does not send price alerts, nor anything when the plugin is disabled" do
+  it "sends the price alerts marked for push" do
+    WebPush.expects(:payload_send).once
+    notify(:compara_alert, push: true)
+  end
+
+  it "does not send other price alerts, nor anything when the plugin is disabled" do
     WebPush.expects(:payload_send).never
     notify(:compara_alert)
     SiteSetting.comparajogos_enabled = false
+    notify(:compara_alert, push: true)
     notify(:compara_activity)
   end
 end

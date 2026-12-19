@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # name: discourse-comparajogos
-# about: Registers the notification types that Compara Jogos creates through the notifications API and sends orders, auctions and trades as push.
+# about: Registers the notification types that Compara Jogos creates through the notifications API and sends orders, auctions, trades and requested price alerts as push.
 # version: 0.0.1
 # authors: Compara Jogos
 # url: https://github.com/comparajogos/discourse-comparajogos
@@ -33,9 +33,12 @@ after_initialize do
   end
 
   on(:notification_created) do |notification|
-    next if notification.notification_type != Comparajogos::NOTIFICATION_TYPES[:compara_activity]
+    next if Comparajogos::NOTIFICATION_TYPES.values.exclude?(notification.notification_type)
 
     data = notification.data_hash
+    activity = notification.notification_type == Comparajogos::NOTIFICATION_TYPES[:compara_activity]
+    next if !activity && !data[:push]
+
     PostAlerter.push_notification(
       notification.user,
       {
