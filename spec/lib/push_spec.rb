@@ -46,6 +46,38 @@ RSpec.describe "Compara push notifications" do
     notify(:compara_alert, push: true)
   end
 
+  it "does not wait while the member is on the forum" do
+    user.update!(last_seen_at: Time.zone.now)
+    WebPush.expects(:payload_send).twice
+    notify(:compara_activity)
+    notify(:compara_alert, push: true)
+  end
+
+  it "queues nothing for members without push" do
+    Jobs.run_later!
+    PushSubscription.destroy_all
+    expect_not_enqueued_with(job: :deliver_push_notification) { notify(:compara_activity) }
+  end
+
+  it "sends nothing during do not disturb" do
+    Fabricate(:do_not_disturb_timing, user: user, starts_at: 1.hour.ago, ends_at: 1.hour.from_now)
+    WebPush.expects(:payload_send).never
+    notify(:compara_activity)
+    notify(:compara_alert, push: true)
+  end
+
+  it "still reaches members who only want forum pushes from chat" do
+    plugin = Plugin::Instance.new
+    DiscoursePluginRegistry.register_push_notification_filter(proc { false }, plugin)
+    WebPush.expects(:payload_send).twice
+    notify(:compara_activity)
+    notify(:compara_alert, push: true)
+  ensure
+    DiscoursePluginRegistry._raw_push_notification_filters.reject! do |entry|
+      entry[:plugin] == plugin
+    end
+  end
+
   it "does not send other price alerts, nor anything when the plugin is disabled" do
     WebPush.expects(:payload_send).never
     notify(:compara_alert)

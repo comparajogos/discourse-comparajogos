@@ -36,12 +36,22 @@ after_initialize do
     next if Comparajogos::NOTIFICATION_TYPES.values.exclude?(notification.notification_type)
 
     data = notification.data_hash
-    activity = notification.notification_type == Comparajogos::NOTIFICATION_TYPES[:compara_activity]
-    next if !activity && !data[:push]
+    alert = notification.notification_type == Comparajogos::NOTIFICATION_TYPES[:compara_alert]
+    next if alert && !data[:push]
 
-    PostAlerter.push_notification(
-      notification.user,
-      {
+    user = notification.user
+    next if user.do_not_disturb?
+    if user.push_subscriptions.with_unexpired_login.none? && UserApiKey.push_clients_for(user).none?
+      next
+    end
+
+    # Core would hold these while the member is on the forum, and drop them for
+    # members who only want pushes from chat.
+    Jobs.enqueue(
+      :deliver_push_notification,
+      user_id: user.id,
+      bypass_time_window: true,
+      payload: {
         notification_type: notification.notification_type,
         translated_title: data[:title],
         excerpt: data[:message],
