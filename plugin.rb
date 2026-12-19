@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 # name: discourse-comparajogos
-# about: Registers the notification types that Compara Jogos creates through the notifications API.
+# about: Registers the notification types that Compara Jogos creates through the notifications API and sends orders, auctions and trades as push.
 # version: 0.0.1
 # authors: Compara Jogos
 # url: https://github.com/comparajogos/discourse-comparajogos
 
 enabled_site_setting :comparajogos_enabled
+register_service_worker "service-worker/compara-links.js"
 
 module ::Comparajogos
   PLUGIN_NAME = "discourse-comparajogos"
@@ -28,6 +29,23 @@ after_initialize do
             notifications.where(read: false).where("data::json ->> 'key' = ?", data[:key].to_s)
           end,
       ).set_precondition(precondition_blk: proc { |data| data[:key].present? }),
+    )
+  end
+
+  on(:notification_created) do |notification|
+    next if notification.notification_type != Comparajogos::NOTIFICATION_TYPES[:compara_activity]
+
+    data = notification.data_hash
+    PostAlerter.push_notification(
+      notification.user,
+      {
+        notification_type: notification.notification_type,
+        translated_title: data[:title],
+        excerpt: data[:message],
+        # Compara pages live outside the forum's subfolder.
+        post_url: "/..#{data[:link]}",
+        tag: "compara-#{data[:key] || notification.id}",
+      },
     )
   end
 end
