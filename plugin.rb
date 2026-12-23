@@ -10,8 +10,6 @@ enabled_site_setting :comparajogos_enabled
 register_service_worker "service-worker/compara-push.js"
 
 module ::Comparajogos
-  PLUGIN_NAME = "discourse-comparajogos"
-
   # Stored in the database: never change these numbers.
   NOTIFICATION_TYPES = { compara_alert: 1100, compara_activity: 1101 }.freeze
 end
@@ -33,26 +31,20 @@ after_initialize do
   end
 
   on(:notification_created) do |notification|
-    next if Comparajogos::NOTIFICATION_TYPES.values.exclude?(notification.notification_type)
+    type = notification.notification_type
+    next unless Comparajogos::NOTIFICATION_TYPES.value?(type)
 
     data = notification.data_hash
-    alert = notification.notification_type == Comparajogos::NOTIFICATION_TYPES[:compara_alert]
-    next if alert && !data[:push]
+    next if type == Comparajogos::NOTIFICATION_TYPES[:compara_alert] && !data[:push]
+    next if notification.user.do_not_disturb?
 
-    user = notification.user
-    next if user.do_not_disturb?
-    if user.push_subscriptions.with_unexpired_login.none? && UserApiKey.push_clients_for(user).none?
-      next
-    end
-
-    # Core would hold these while the member is on the forum, and drop them for
-    # members who only want pushes from chat.
+    # PostAlerter delays pushes for active members and applies forum-only filters.
     Jobs.enqueue(
       :deliver_push_notification,
-      user_id: user.id,
+      user_id: notification.user_id,
       bypass_time_window: true,
       payload: {
-        notification_type: notification.notification_type,
+        notification_type: type,
         translated_title: data[:title],
         excerpt: data[:message],
         # Compara pages live outside the forum's subfolder.

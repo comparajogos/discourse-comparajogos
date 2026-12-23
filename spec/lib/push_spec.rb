@@ -53,10 +53,35 @@ RSpec.describe Comparajogos do
     notify(:compara_alert, push: true)
   end
 
-  it "queues nothing for members without push" do
+  it "leaves subscription checks to the delivery job" do
     Jobs.run_later!
-    PushSubscription.destroy_all
-    expect_not_enqueued_with(job: :deliver_push_notification) { notify(:compara_activity) }
+    user.push_subscriptions.destroy_all
+    expect_enqueued_with(job: :deliver_push_notification) { notify(:compara_activity) }
+  end
+
+  it "sends nothing when the member has no push subscriptions" do
+    user.push_subscriptions.destroy_all
+    WebPush.expects(:payload_send).never
+    notify(:compara_activity)
+  end
+
+  it "reaches a Hub client without a browser subscription" do
+    user.push_subscriptions.destroy_all
+    url = "https://hub.example.com/push"
+    SiteSetting.allowed_user_api_push_urls = url
+    Fabricate(
+      :user_api_key,
+      user: user,
+      client: Fabricate(:user_api_key_client),
+      push_url: url,
+      scopes: [Fabricate.build(:user_api_key_scope, name: "push")],
+    )
+    request = stub_request(:post, url)
+    WebPush.expects(:payload_send).never
+
+    notify(:compara_alert, push: true)
+
+    expect(request).to have_been_requested.once
   end
 
   it "sends nothing during do not disturb" do
