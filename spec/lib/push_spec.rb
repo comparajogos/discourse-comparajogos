@@ -53,16 +53,29 @@ RSpec.describe Comparajogos do
     notify(:compara_alert, push: true)
   end
 
-  it "leaves subscription checks to the delivery job" do
+  it "skips the delivery job for members without a push subscription" do
     Jobs.run_later!
     user.push_subscriptions.destroy_all
-    expect_enqueued_with(job: :deliver_push_notification) { notify(:compara_activity) }
+    expect_not_enqueued_with(job: :deliver_push_notification) { notify(:compara_activity) }
   end
 
-  it "sends nothing when the member has no push subscriptions" do
+  it "does not send a price alert created before the member opted in" do
+    Jobs.run_later!
+    user.push_subscriptions.destroy_all
+    notify(:compara_alert, push: true)
+
+    Fabricate(:bound_push_subscription, user: user)
+    WebPush.expects(:payload_send).never
+    Jobs::DeliverPushNotification.drain
+  end
+
+  it "respects opt-out between creation and delivery" do
+    Jobs.run_later!
+    notify(:compara_activity)
+
     user.push_subscriptions.destroy_all
     WebPush.expects(:payload_send).never
-    notify(:compara_activity)
+    Jobs::DeliverPushNotification.drain
   end
 
   it "reaches a Hub client without a browser subscription" do

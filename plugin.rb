@@ -36,12 +36,20 @@ after_initialize do
 
     data = notification.data_hash
     next if type == Comparajogos::NOTIFICATION_TYPES[:compara_alert] && !data[:push]
-    next if notification.user.do_not_disturb?
+
+    user = notification.user
+    next if user.do_not_disturb?
+
+    # A member who first subscribes while the job is queued would receive an older alert.
+    unless user.push_subscriptions.with_unexpired_login.exists? ||
+             UserApiKey.push_clients_for(user).any?
+      next
+    end
 
     # PostAlerter delays pushes for active members and applies forum-only filters.
     Jobs.enqueue(
       :deliver_push_notification,
-      user_id: notification.user_id,
+      user_id: user.id,
       bypass_time_window: true,
       payload: {
         notification_type: type,
