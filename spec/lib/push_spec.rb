@@ -41,6 +41,35 @@ RSpec.describe Comparajogos do
     expect(sent["base_url"] + sent["url"]).to end_with("/f/../my-sales/7")
   end
 
+  it "sends the picture of the product" do
+    sent = nil
+    WebPush.stubs(:payload_send).with { |args| sent = JSON.parse(args[:message]) }
+
+    notify(:compara_activity, image: "https://example.com/azul.jpg")
+
+    expect(sent["action_data"]["image"]).to eq("https://example.com/azul.jpg")
+  end
+
+  it "adds the author's avatar to forum pushes and keeps their actions" do
+    sent = nil
+    WebPush.stubs(:payload_send).with { |args| sent = JSON.parse(args[:message]) }
+    author = Fabricate(:user)
+
+    PostAlerter.push_notification(
+      user,
+      {
+        notification_type: Notification.types[:chat_message],
+        username: author.username,
+        translated_title: "Azul",
+        action_data: {
+          channel_id: 7,
+        },
+      },
+    )
+
+    expect(sent["action_data"]).to match("channel_id" => 7, "image" => %r{\Ahttps?://.+/144[/.]})
+  end
+
   it "sends the price alerts marked for push" do
     WebPush.expects(:payload_send).once
     notify(:compara_alert, push: true)

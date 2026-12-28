@@ -34,6 +34,6 @@ const buildForumOptions = self.buildNotificationOptions;
 
 self.buildNotificationOptions = function (payload) {
   const options = buildForumOptions(payload);
-  options.icon = payload.action_data?.icon || options.icon;
+  options.icon = payload.action_data?.image || payload.action_data?.icon || options.icon;
   return options;
 };

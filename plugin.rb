@@ -30,6 +30,15 @@ after_initialize do
     )
   end
 
+  # Replies, messages and chat show who wrote them.
+  on(:push_notification) do |_user, payload|
+    sender = User.find_by_username(payload[:username]) if payload[:username]
+    next if sender.nil?
+
+    image = UrlHelper.absolute(sender.avatar_template.gsub("{size}", "144"))
+    payload[:action_data] = { **payload[:action_data].to_h, image: }
+  end
+
   on(:notification_created) do |notification|
     type = notification.notification_type
     next unless Comparajogos::NOTIFICATION_TYPES.value?(type)
@@ -59,9 +68,7 @@ after_initialize do
         post_url: "/..#{data[:link]}",
         tag: "compara-#{data[:key] || notification.id}",
         # Core only has push icons for its own types.
-        action_data: {
-          icon: SiteIconManager.apple_touch_icon_url,
-        },
+        action_data: { icon: SiteIconManager.apple_touch_icon_url, image: data[:image] }.compact,
       },
     )
   end
