@@ -31,9 +31,10 @@ after_initialize do
   end
 
   # Replies, messages and chat show who wrote them.
-  on(:push_notification) do |_user, payload|
+  on(:push_notification) do |user, payload|
     sender = User.find_by_username(payload[:username]) if payload[:username]
-    next if sender.nil?
+    # Event reminders name the member who receives them.
+    next if sender.nil? || sender == user
 
     image = UrlHelper.absolute(sender.avatar_template.gsub("{size}", "144"))
     payload[:action_data] = { **payload[:action_data].to_h, image: }

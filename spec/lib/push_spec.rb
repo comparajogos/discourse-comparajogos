@@ -70,6 +70,22 @@ RSpec.describe Comparajogos do
     expect(sent["action_data"]).to match("channel_id" => 7, "image" => %r{\Ahttps?://.+/144[/.]})
   end
 
+  it "does not show members their own avatar" do
+    sent = nil
+    WebPush.stubs(:payload_send).with { |args| sent = JSON.parse(args[:message]) }
+
+    PostAlerter.push_notification(
+      user,
+      {
+        notification_type: Notification.types[:event_reminder],
+        username: user.username,
+        translated_title: "Azul",
+      },
+    )
+
+    expect(sent["action_data"].to_h).not_to include("image")
+  end
+
   it "sends the price alerts marked for push" do
     WebPush.expects(:payload_send).once
     notify(:compara_alert, push: true)
