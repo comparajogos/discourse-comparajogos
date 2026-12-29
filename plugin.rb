@@ -17,6 +17,11 @@ end
 after_initialize do
   reloadable_patch { Notification.types.merge!(Comparajogos::NOTIFICATION_TYPES) }
 
+  # The Locations plugin only removes anonymized members from its map.
+  on(:user_anonymized) do |args|
+    UserCustomField.where(user_id: args[:user].id, name: "geo_location").delete_all
+  end
+
   # A new notification replaces the unread one that has the same key.
   Comparajogos::NOTIFICATION_TYPES.each_value do |type|
     register_notification_consolidation_plan(
